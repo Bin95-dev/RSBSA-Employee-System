@@ -62,7 +62,7 @@ label{display:block;font-size:12px;font-weight:500;color:var(--mut);margin:10px 
   <div class="ttl"><b>RSBSA Employee System</b><small>Contract of Service Personnel · Registry System for Basic Sector in Agriculture</small></div>
   <button class="p" id="add">+ Add employee</button>
   <div class="menu" id="mn"><button id="mb">More ▾</button><div class="pop">
-    <button id="csv">Export CSV</button><button id="bk">Backup data</button><button id="rs">Restore backup</button><button id="im">Import from this browser</button></div></div>
+    <button id="csv">Export CSV</button><button id="bk">Backup data</button><button id="rs">Restore backup</button><button id="im">Import from this browser</button><button id="sd">Load starter list</button></div></div>
   <input type="file" id="rf" accept=".json" hidden>
 </div></div>
 <div class="wrap">
@@ -97,6 +97,8 @@ label{display:block;font-size:12px;font-weight:500;color:var(--mut);margin:10px 
   <div class="mf"><button type="button" class="d" id="del">Delete</button><span class="sp"></span><button type="button" id="pr">Print profile</button><button type="button" id="cl">Cancel</button><button type="button" class="p" id="sv">Save changes</button></div>
 </dialog>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const SEC="Registry System for Basic Sector in Agriculture (RSBSA)",SUP="Amador O. Tandalong",CT="July 31–December 31, 2026",FD="GAAB 2025 Extended Fund (OP)";
 const FN={
@@ -114,15 +116,14 @@ const SEED=[["BINBADZ TENDING","Focal Person (Profiling)"],["SALAHUDIN L. ALI","
 ["HARON ALI","Data Analyst"],["ADENA SEMBRANO","Data Analyst"],["SHIELU B. MANGANSAKAN","Data Analyst"],["IVY ORTUOSTE","Data Analyst"],["AL ANZARI MATABALAO","Data Analyst"],["NORUL-AM MUSANIP","Data Analyst"],["ALJOHARI D. BUISAN","Data Analyst"]];
 const KEY="rsbsa_employees_v1",$=id=>document.getElementById(id);
 let D=[],cur=null,photo="",view="g";
-let db=null,col=null,msg="Connecting to the shared list…";
-const put=o=>col?col.doc(o.id).set(o).catch(e=>alert("Could not save: "+(e.message||e.code||"not allowed"))):alert("Not connected. Open this page while signed in to claude.ai.");
-async function load(){
- const t=setTimeout(()=>{if(!db){msg="Cannot connect to the shared list. Sign in to claude.ai and reload.";render()}},10000);
- try{db=await claude.use("db")}catch(e){db=null}
- clearTimeout(t);
- if(!db){msg="Cannot connect to the shared list. Sign in to claude.ai and reload.";render();return}
- col=db.collection("employees");msg="";
- col.onSnapshot(s=>{D=s.docs.map(d=>d.data());render()},e=>{msg="Cannot read the shared list: "+(e.message||e.code);render()})}
+const FIREBASE_CONFIG={apiKey:"PASTE_API_KEY",authDomain:"PASTE_AUTH_DOMAIN",projectId:"PASTE_PROJECT_ID",appId:"PASTE_APP_ID"};
+let col=null,msg="Connecting to the shared list…";
+const put=o=>col?col.doc(o.id).set(o).catch(e=>alert("Could not save: "+e.message)):alert("Not connected. Check the Firebase setup in this file.");
+function load(){
+ if(FIREBASE_CONFIG.apiKey.startsWith("PASTE")){msg="Setup needed: paste your Firebase config at the top of the script.";render();return}
+ try{firebase.initializeApp(FIREBASE_CONFIG);col=firebase.firestore().collection("employees");msg="";
+  col.onSnapshot(s=>{D=s.docs.map(d=>d.data());render()},e=>{msg="Cannot read the shared list: "+e.message;render()})}
+ catch(e){msg="Firebase error: "+e.message;render()}}
 const ini=n=>(n||"?").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ok=p=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p||"")?p:"";
@@ -169,6 +170,8 @@ $("bk").onclick=()=>dl("rsbsa_employees_backup.json",JSON.stringify(D),"applicat
 $("rs").onclick=()=>$("rf").click();
 $("rf").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const a=JSON.parse(t);if(!Array.isArray(a))throw 0;if(confirm("Upload "+a.length+" records from the backup to the shared list?"))a.forEach(put)}catch(x){alert("Invalid backup file.")}});e.target.value=""};
 $("im").onclick=()=>{let a=[];try{a=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}if(!a.length){alert("No older records found in this browser.");return}if(confirm("Upload "+a.length+" older records (with photos) to the shared list?"))a.forEach(put)};
+$("sd").onclick=()=>{if(D.length){alert("The list is not empty. Starter list is for first-time setup only.");return}
+ if(confirm("Add the 25 starter employees from the spreadsheet?"))SEED.forEach((s,i)=>put({id:"e"+i,name:s[0],pos:s[1],status:"Active",sec:SEC,sup:SUP,ct:CT,fd:FD,fn:FN[s[1]]||"",ph:"",em:"",rm:"",photo:""}))};
 render();load();
 </script>
 </body>
